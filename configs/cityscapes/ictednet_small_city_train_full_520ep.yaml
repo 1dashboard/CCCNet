@@ -1,0 +1,76 @@
+CUDNN:
+  BENCHMARK: true
+  DETERMINISTIC: false
+  ENABLED: true
+GPUS: (0,)
+OUTPUT_DIR: 'output'
+LOG_DIR: 'log'
+WORKERS: 6
+PRINT_FREQ: 10
+
+DATASET:
+  DATASET: cityscapes
+  ROOT: /root/autodl-tmp/datasets/
+  TEST_SET: 'list/cityscapes/val.lst'
+  TRAIN_SET: 'list/cityscapes/train.lst'
+  NUM_CLASSES: 19
+MODEL:
+  NAME: ictednet
+  SUBNAME: ictednet_small
+  NUM_OUTPUTS: 2
+  PRETRAINED: ""
+
+  BACKBONE: "pidnet_s"
+LOSS:
+  USE_OHEM: true
+  OHEMTHRES: 0.9
+  OHEMKEEP: 131072
+  BALANCE_WEIGHTS: [0.4, 1.0]
+  SB_WEIGHTS: 1.0
+TRAIN:
+  IMAGE_SIZE:
+  - 1024
+  - 1024
+  BASE_SIZE: 2048
+  BATCH_SIZE_PER_GPU: 6
+  SHUFFLE: true
+  BEGIN_EPOCH: 0
+  END_EPOCH: 520
+  RESUME: false
+  OPTIMIZER: sgd
+  LR: 0.05
+  WD: 0.0001
+  MOMENTUM: 0.9
+  NESTEROV: false
+  FLIP: true
+  MULTI_SCALE: true
+  IGNORE_LABEL: 255
+  SCALE_FACTOR: 16
+  WARMUP: 1500
+  temperature_ic: 1.0
+  k_mse: 1.0
+  k_kd: 10.0
+  k_ic: 1.0
+ONLINE_COMPLEXITY:
+  ENABLED: true
+  WINDOW_SIZE: 15
+  BOUNDARY_WIDTH: 3
+  ALPHA: 1.0
+  BETA: 1.0
+  GAMMA: 0.5
+MULTI_IC_HEAD:
+  ENABLED: true
+  LAYER_WEIGHTS: [0.15, 0.3, 0.55]
+IC_CONSISTENCY:
+  ENABLED: true
+  WEIGHT: 0.5
+TEST:
+  IMAGE_SIZE:
+  - 2048
+  - 1024
+  BASE_SIZE: 2048
+  BATCH_SIZE_PER_GPU: 6
+  FLIP_TEST: false
+  MULTI_SCALE: false
+  MODEL_FILE: ''
+  OUTPUT_INDEX: 1
