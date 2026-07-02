@@ -4,6 +4,7 @@
 
 import argparse
 import os
+import sys
 import pprint
 
 import logging
@@ -25,6 +26,19 @@ from configs import update_config
 from utils.criterion import CrossEntropy, OhemCrossEntropy, BondaryLoss
 from utils.function import train, validate
 from utils.utils import create_logger, FullModel
+
+
+class ConsoleTee:
+    """同时写入两个文件对象，用于将控制台输出同步到日志文件"""
+    def __init__(self, stdout, log_file):
+        self.stdout = stdout
+        self.log_file = log_file
+    def write(self, data):
+        self.stdout.write(data)
+        self.log_file.write(data)
+    def flush(self):
+        self.stdout.flush()
+        self.log_file.flush()
 
 
 def parse_args():
@@ -58,6 +72,10 @@ def main():
 
     logger, final_output_dir, tb_log_dir = create_logger(
         config, args.cfg, 'train')
+
+    # 同时将控制台输出保存到 new_output/ 下，避免在项目根目录遗留 nohup 日志
+    console_log = open(os.path.join(final_output_dir, 'console.log'), 'w')
+    sys.stdout = ConsoleTee(sys.stdout, console_log)
 
     logger.info(pprint.pformat(args))
     logger.info(config)
