@@ -42,13 +42,18 @@ class OnlineComplexityLabel:
 
         self.max_entropy = math.log(max(num_classes, 2))
 
-        # Lazily created buffers (device-dependent)
-        self._freq_ema = None
-        self._ds_labels_buf = None  # reused (B, H//D, W//D) tensor
+        # Per-device buffers — DataParallel replicas share this object,
+        # but each replica runs on a different GPU. A dict keyed by device
+        # index avoids cross-device races.
+        self._freq_ema = {}   # device_index -> tensor(num_classes,)
+        self._ds_labels_buf = None
 
     def _ensure_buffers(self, device):
-        if self._freq_ema is None:
-            self._freq_ema = torch.ones(self.num_classes, device=device) / self.num_classes
+        idx = device.index if device.index is not None else 0
+        if idx not in self._freq_ema:
+            self._freq_ema[idx] = torch.ones(self.num_classes, device=device) / self.num_classes
+        elif self._freq_ema[idx].device != device:
+            self._freq_ema[idx] = self._freq_ema[idx].to(device)
 
     # ------------------------------------------------------------------
     # Dimension 1: Boundary Band — 4-neighbor comparison, NO one_hot
@@ -126,14 +131,16 @@ class OnlineComplexityLabel:
             0, flat_labels, torch.ones_like(flat_labels, dtype=torch.float32)
         )
         batch_total = batch_counts.sum()
+        dev_idx = labels.device.index if labels.device.index is not None else 0
         if batch_total > 0:
             batch_freq = batch_counts / batch_total
-            self._freq_ema = (self.freq_ema_momentum * self._freq_ema +
-                              (1 - self.freq_ema_momentum) * batch_freq)
+            self._freq_ema[dev_idx] = (self.freq_ema_momentum * self._freq_ema[dev_idx] +
+                                       (1 - self.freq_ema_momentum) * batch_freq)
 
         # Per-class weight
-        freq_max = self._freq_ema.max()
-        w_c = (1.0 - self._freq_ema / freq_max) if freq_max > 0 else torch.zeros(self.num_classes, device=labels.device)
+        freq_ema = self._freq_ema[dev_idx]
+        freq_max = freq_ema.max()
+        w_c = (1.0 - freq_ema / freq_max) if freq_max > 0 else torch.zeros(self.num_classes, device=labels.device)
 
         # Pixel-level + downsample + maxpool + upsample — fused into one pass
         C_r_per_pixel = w_c[labels_clamped] * valid_mask.float()
